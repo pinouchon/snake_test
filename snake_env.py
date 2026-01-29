@@ -95,19 +95,7 @@ class SnakeEnv:
         new_distance = abs(new_head.x - self.game.food.position.x) + \
                       abs(new_head.y - self.game.food.position.y)
 
-        # Distance-based reward (primary signal)
-        reward = -new_distance
-
-        # Food consumption bonus
-        if self.game.score > old_score:
-            reward += 100
-
-        # Death penalty
-        if self.game.game_over:
-            reward -= 100
-
-        # Small step penalty to encourage efficiency
-        reward -= 0.1
+        reward = self._reward_new(old_distance, old_score, new_distance)
 
         # Get new state
         state = self.get_state()
@@ -119,3 +107,44 @@ class SnakeEnv:
         }
 
         return state, reward, done, info
+
+    def _reward_old(self, old_distance: int, old_score: int, new_distance: int) -> float:
+        """Legacy reward function kept for reference."""
+        # Distance-based reward (primary signal)
+        reward = -float(new_distance)
+
+        # Food consumption bonus
+        if self.game.score > old_score:
+            reward += 100.0
+
+        # Death penalty
+        if self.game.game_over:
+            reward -= 100.0
+
+        # Small step penalty to encourage efficiency
+        reward -= 0.1
+        return reward
+
+    def _reward_new(self, old_distance: int, old_score: int, new_distance: int) -> float:
+        """
+        New reward function with sparse bonuses and shaped distance delta.
+
+        - Strong positive when eating food
+        - Strong negative when dying
+        - Small dense signal for moving closer to food
+        - Small step penalty to encourage efficiency
+        """
+        # Terminal conditions first
+        if self.game.game_over:
+            return -10.0
+
+        # Food bonus
+        if self.game.score > old_score:
+            return 10.0
+
+        # Dense shaping: encourage movement toward food
+        distance_delta = old_distance - new_distance
+        shaped = 0.2 * distance_delta
+
+        # Small time penalty
+        return shaped - 0.01

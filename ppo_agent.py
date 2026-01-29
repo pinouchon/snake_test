@@ -25,10 +25,7 @@ class PPOAgent:
         n_steps: int = 2048,
         batch_size: int = 64,
         n_epochs: int = 10,
-        device: str = None,
-        epsilon_start: float = 0.3,
-        epsilon_end: float = 0.01,
-        epsilon_decay: float = 0.995
+        device: str = None
     ):
         """
         Initialize PPO agent.
@@ -58,11 +55,6 @@ class PPOAgent:
         self.batch_size = batch_size
         self.n_epochs = n_epochs
 
-        # Epsilon-greedy exploration parameters
-        self.epsilon = epsilon_start
-        self.epsilon_end = epsilon_end
-        self.epsilon_decay = epsilon_decay
-
         # Device
         if device is None:
             self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -76,6 +68,7 @@ class PPOAgent:
         # Episode tracking
         self.episode_rewards = []
         self.episode_lengths = []
+        self.episode_scores = []
 
     def collect_trajectories(self) -> Dict:
         """
@@ -99,27 +92,13 @@ class PPOAgent:
             # Convert state to tensor
             state_tensor = torch.FloatTensor(state).to(self.device)
 
-            # Epsilon-greedy exploration
-            if np.random.random() < self.epsilon:
-                # Random action for exploration
-                action_np = np.random.randint(0, 4)
-                # Still get value and log_prob from policy for consistency
-                with torch.no_grad():
-                    _, value, _ = self.policy.get_action(state_tensor)
-                    # Recompute log_prob for the random action
-                    action_logits, _ = self.policy.forward(state_tensor)
-                    dist = torch.distributions.Categorical(logits=action_logits)
-                    log_prob = dist.log_prob(torch.tensor(action_np).to(self.device))
-                value_np = value.item()
-                log_prob_np = log_prob.item()
-            else:
-                # Get action from policy
-                with torch.no_grad():
-                    action, value, log_prob = self.policy.get_action(state_tensor)
-                # Convert to numpy
-                action_np = action.item()
-                value_np = value.item()
-                log_prob_np = log_prob.item()
+            # Get action from policy
+            with torch.no_grad():
+                action, value, log_prob = self.policy.get_action(state_tensor)
+            # Convert to numpy
+            action_np = action.item()
+            value_np = value.item()
+            log_prob_np = log_prob.item()
 
             # Step environment
             next_state, reward, done, info = self.env.step(action_np)
@@ -140,6 +119,7 @@ class PPOAgent:
             if done:
                 self.episode_rewards.append(episode_reward)
                 self.episode_lengths.append(episode_length)
+                self.episode_scores.append(info.get('score', 0))
                 state = self.env.reset()
                 episode_reward = 0
                 episode_length = 0
@@ -151,9 +131,6 @@ class PPOAgent:
         with torch.no_grad():
             _, last_value, _ = self.policy.get_action(state_tensor)
             last_value = last_value.item()
-
-        # Decay epsilon
-        self.epsilon = max(self.epsilon_end, self.epsilon * self.epsilon_decay)
 
         return {
             'states': np.array(states),

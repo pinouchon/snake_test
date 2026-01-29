@@ -56,19 +56,21 @@ def main():
             if len(agent.episode_rewards) >= 100:
                 mean_reward = np.mean(agent.episode_rewards[-100:])
                 mean_length = np.mean(agent.episode_lengths[-100:])
+                mean_score = np.mean(agent.episode_scores[-100:]) if agent.episode_scores else 0
             else:
                 mean_reward = np.mean(agent.episode_rewards) if agent.episode_rewards else 0
                 mean_length = np.mean(agent.episode_lengths) if agent.episode_lengths else 0
+                mean_score = np.mean(agent.episode_scores) if agent.episode_scores else 0
 
             print(f"Update {update}/{num_updates}")
             print(f"  Timesteps: {total_timesteps:,}")
             print(f"  Episodes: {len(agent.episode_rewards)}")
             print(f"  Mean Reward (last 100): {mean_reward:.2f}")
             print(f"  Mean Length (last 100): {mean_length:.2f}")
+            print(f"  Mean Score (last 100): {mean_score:.2f}")
             print(f"  Policy Loss: {metrics['policy_loss']:.4f}")
             print(f"  Value Loss: {metrics['value_loss']:.4f}")
             print(f"  Entropy: {metrics['entropy']:.4f}")
-            print(f"  Exploration (epsilon): {agent.epsilon:.4f}")
             print()
 
             # Save best model
